@@ -10,6 +10,7 @@ import {
   ToastNotification,
 } from './types';
 import {
+  applyDirectPlayerReward,
   applyPlayerRewards,
   BOSS_VICTORY_BONUS_COINS,
   BOSS_VICTORY_BONUS_XP,
@@ -29,6 +30,7 @@ import {
 import { soundEngine } from './utils/soundEngine';
 import {
   triggerBossDefeatConfetti,
+  triggerFeedbackSupportConfetti,
   triggerLevelUpConfetti,
   triggerSmallBurst,
 } from './utils/confettiFx';
@@ -49,6 +51,10 @@ import { OnboardingTour } from './components/OnboardingTour';
 import { AuthPage } from './components/AuthPage';
 import { AccountSecurityModal } from './components/AccountSecurityModal';
 import { LocalMigrationBanner } from './components/LocalMigrationBanner';
+import { RewardGrantStatus } from './features/feedback/domain/enums/reward-grant-status.enum';
+import { SubmitFeedbackResult } from './features/feedback/domain/interfaces/submit-feedback-result.interface';
+import { feedbackClientGateway } from './features/feedback/infrastructure/container/feedback-client.container';
+import { FeedbackHubModal } from './features/feedback/presentation/components/FeedbackHubModal';
 import { Sword, Brain, ShoppingBag, Fingerprint, Loader2, X } from 'lucide-react';
 
 export function App() {
@@ -68,6 +74,8 @@ export function App() {
   // Account & Passkey configuration modal
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState<boolean>(false);
   const [dismissedPasskeyPrompt, setDismissedPasskeyPrompt] = useState<boolean>(false);
+  const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState<boolean>(false);
+  const [contributorApprovedCount, setContributorApprovedCount] = useState<number>(0);
 
   // Game State (stored in Neon PostgreSQL, never written to localStorage)
   const [state, setState] = useState<AppState>(() => createInitialSeedState());
@@ -125,6 +133,8 @@ export function App() {
     if (!authUser) {
       setStateLoadedForUserId(null);
       setIsOnboardingOpen(false);
+      setIsFeedbackModalOpen(false);
+      setContributorApprovedCount(0);
       return;
     }
 
@@ -145,6 +155,14 @@ export function App() {
         setStateLoadedForUserId(authUser.id);
         setSyncStatus('synced');
         setLegacyLocalState(readLegacyLocalState());
+        feedbackClientGateway
+          .getOverview()
+          .then((overview) => {
+            if (active) {
+              setContributorApprovedCount(overview.progress.approvedCount);
+            }
+          })
+          .catch(() => {});
       })
       .catch((err) => {
         if (!active) return;
@@ -868,6 +886,81 @@ export function App() {
     }
   };
 
+  const handleBeforeFeedbackSubmit = useCallback(async () => {
+    if (hasDirtyStateRef.current) {
+      await flushCloudSave(false);
+    }
+  }, [flushCloudSave]);
+
+  const handleFeedbackApproved = useCallback(
+    (result: SubmitFeedbackResult) => {
+      setContributorApprovedCount(result.progress.approvedCount);
+
+      if (result.reward.grantStatus === RewardGrantStatus.GRANTED) {
+        const currentPlayer = latestStateRef.current.player;
+        const { leveledUp, newLevel } = applyDirectPlayerReward(
+          currentPlayer,
+          result.reward.xpAwarded,
+          result.reward.coinsAwarded
+        );
+
+        triggerFeedbackSupportConfetti();
+        soundEngine.playFeedbackApproved(currentPlayer.soundEnabled);
+        spawnFloatingText(
+          {
+            clientX: window.innerWidth / 2,
+            clientY: window.innerHeight * 0.35,
+          },
+          `+${result.reward.xpAwarded} XP`,
+          `+${result.reward.coinsAwarded} 🪙`,
+          result.reward.tierUp ? '🛡️ TIER UP!' : '💜 Apoio ao Dev!'
+        );
+
+        pushToast(
+          result.reward.tierUp
+            ? '🛡️ Novo Tier de Contribuidor!'
+            : '💜 Feedback Aprovado!',
+          `Você ganhou +${result.reward.xpAwarded} XP e +${result.reward.coinsAwarded} moedas por apoiar o FocusQuest!`,
+          'reward'
+        );
+
+        setState((prev) => ({
+          ...prev,
+          player: applyDirectPlayerReward(
+            prev.player,
+            result.reward.xpAwarded,
+            result.reward.coinsAwarded
+          ).updatedPlayer,
+        }));
+
+        if (leveledUp) {
+          setTimeout(() => {
+            soundEngine.playLevelUp(currentPlayer.soundEnabled);
+            triggerLevelUpConfetti();
+            setLevelUpModal({ level: newLevel });
+          }, 350);
+        }
+        return;
+      }
+
+      if (result.reward.grantStatus === RewardGrantStatus.DAILY_CAP_REACHED) {
+        const currentPlayer = latestStateRef.current.player;
+        triggerSmallBurst(0.5, 0.4);
+        soundEngine.playFeedbackApproved(currentPlayer.soundEnabled);
+        pushToast(
+          '💜 Relato Salvo com Carinho!',
+          'Limite diário de XP de feedback atingido hoje, mas seu progresso de Tier avançou!',
+          'info'
+        );
+      }
+    },
+    [pushToast, spawnFloatingText]
+  );
+
+  const handleFeedbackRejected = useCallback(() => {
+    soundEngine.playFeedbackNeedsAdjustment(latestStateRef.current.player.soundEnabled);
+  }, []);
+
   // Loading Splash Screen (Auth or Cloud State Hydration)
   if (authChecking || (authUser && stateLoading)) {
     return (
@@ -928,6 +1021,8 @@ export function App() {
           onImportJson={handleImportJson}
           onResetSeed={handleResetSeed}
           onStartOnboarding={handleStartOnboarding}
+          onOpenFeedbackModal={() => setIsFeedbackModalOpen(true)}
+          contributorApprovedCount={contributorApprovedCount}
         />
 
         {/* One-time Legacy localStorage Migration Banner */}
@@ -1066,9 +1161,24 @@ export function App() {
         onNotify={pushToast}
       />
 
-      {/* Interactive Gamified Onboarding Tour (Hidden while inside fullscreen Tunnel Mode or Security Modal) */}
+      {/* Gamified Feedback & Issue Reporting Modal */}
+      <FeedbackHubModal
+        isOpen={isFeedbackModalOpen}
+        onClose={() => setIsFeedbackModalOpen(false)}
+        onBeforeSubmit={handleBeforeFeedbackSubmit}
+        onFeedbackApproved={handleFeedbackApproved}
+        onFeedbackRejected={handleFeedbackRejected}
+        onProgressLoaded={(progress) => setContributorApprovedCount(progress.approvedCount)}
+      />
+
+      {/* Interactive Gamified Onboarding Tour (Hidden while inside fullscreen Tunnel Mode or Modals) */}
       <OnboardingTour
-        isOpen={isOnboardingOpen && !activeTunnelQuest && !isSecurityModalOpen}
+        isOpen={
+          isOnboardingOpen &&
+          !activeTunnelQuest &&
+          !isSecurityModalOpen &&
+          !isFeedbackModalOpen
+        }
         stepIndex={onboardingStep}
         interactiveActionDone={onboardingActionDone}
         hasBossQuest={hasActiveBoss}

@@ -20,7 +20,7 @@ export const FeedbackLayer: React.FC<FeedbackLayerProps> = ({
   return (
     <>
       {/* 1. Floating Numbers at Click Position */}
-      <div className="fixed inset-0 pointer-events-none z-[70] overflow-hidden">
+      <div className="fixed inset-0 pointer-events-none z-[85] overflow-hidden">
         {floatingItems.map((item) => (
           <div
             key={item.id}

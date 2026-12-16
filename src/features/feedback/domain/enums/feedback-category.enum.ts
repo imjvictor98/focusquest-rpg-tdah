@@ -1,0 +1,6 @@
+export enum FeedbackCategory {
+  UNSELECTED = 'UNSELECTED',
+  BUG_REPORT = 'BUG_REPORT',
+  IMPROVEMENT = 'IMPROVEMENT',
+  UX_IDEA = 'UX_IDEA',
+}

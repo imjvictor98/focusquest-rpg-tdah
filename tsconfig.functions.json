@@ -10,5 +10,12 @@
     "noEmit": true,
     "strict": true
   },
-  "include": ["netlify/functions/**/*.ts", "src/types.ts"]
+  "include": [
+    "netlify/functions/**/*.ts",
+    "src/types.ts",
+    "src/features/feedback/domain/**/*.ts",
+    "src/features/feedback/application/**/*.ts",
+    "src/features/feedback/infrastructure/moderation/**/*.ts",
+    "src/features/feedback/infrastructure/rewards/**/*.ts"
+  ]
 }

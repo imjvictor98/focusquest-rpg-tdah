@@ -27,6 +27,10 @@ import {
   isValidAppState,
   normalizeAppState,
 } from './_lib/seedState';
+import {
+  handleGetFeedbackOverview,
+  handleSubmitFeedback,
+} from './feedback/handlers/feedback-api.handler';
 
 interface DbUserRow {
   id: string;
@@ -1150,6 +1154,22 @@ export async function handleApiRequest(req: Request): Promise<Response> {
         version: saved[0]?.version ?? 1,
         updatedAt: saved[0]?.updated_at ?? new Date().toISOString(),
       });
+    }
+
+    // -------------------------------------------------------------------------
+    // Gamified Feedback & Issue Reporting (Neon PostgreSQL + Deterministic Filter)
+    // -------------------------------------------------------------------------
+    if (method === 'GET' && path === '/feedback/me') {
+      const { user } = await requireAuth(sql, req);
+      const overview = await handleGetFeedbackOverview(sql, user.id);
+      return jsonResponse(overview);
+    }
+
+    if (method === 'POST' && path === '/feedback') {
+      const { user } = await requireAuth(sql, req);
+      const body = await readJsonBody<Record<string, unknown>>(req, 64 * 1024);
+      const result = await handleSubmitFeedback(sql, user.id, body);
+      return jsonResponse(result);
     }
 
     return errorResponse('Rota da API não encontrada.', 404, 'NOT_FOUND');
