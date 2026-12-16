@@ -1,0 +1,7 @@
+export enum IssueResolutionStatus {
+  OPEN = 'OPEN',
+  ACKNOWLEDGED = 'ACKNOWLEDGED',
+  IN_PROGRESS = 'IN_PROGRESS',
+  RESOLVED = 'RESOLVED',
+  WONT_FIX = 'WONT_FIX',
+}

@@ -1,0 +1,6 @@
+export enum FeedbackAnimationState {
+  NONE = 'NONE',
+  SCANNING = 'SCANNING',
+  CELEBRATING = 'CELEBRATING',
+  NEEDS_ADJUSTMENT = 'NEEDS_ADJUSTMENT',
+}

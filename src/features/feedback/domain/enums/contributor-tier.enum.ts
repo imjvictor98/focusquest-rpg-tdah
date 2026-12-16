@@ -1,0 +1,7 @@
+export enum ContributorTier {
+  NONE = 'NONE',
+  SCOUT = 'SCOUT',
+  BUG_HUNTER = 'BUG_HUNTER',
+  CODE_GUARDIAN = 'CODE_GUARDIAN',
+  COMMUNITY_LEGEND = 'COMMUNITY_LEGEND',
+}

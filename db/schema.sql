@@ -59,3 +59,116 @@ CREATE TABLE IF NOT EXISTS game_states (
   version INTEGER NOT NULL DEFAULT 1,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS feedback_submissions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category TEXT NOT NULL
+    CHECK (category IN ('BUG_REPORT', 'IMPROVEMENT', 'UX_IDEA')),
+  app_area TEXT NOT NULL DEFAULT 'UNSPECIFIED'
+    CHECK (app_area IN (
+      'UNSPECIFIED',
+      'QUEST_BOARD',
+      'BOSS_BATTLE',
+      'TUNNEL_MODE',
+      'BRAIN_DUMP',
+      'REWARD_SHOP',
+      'ONBOARDING',
+      'GENERAL'
+    )),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  content_hash TEXT NOT NULL,
+  moderation_status TEXT NOT NULL DEFAULT 'PENDING'
+    CHECK (moderation_status IN ('PENDING', 'APPROVED', 'REJECTED')),
+  rejection_reason TEXT NOT NULL DEFAULT 'NONE'
+    CHECK (rejection_reason IN (
+      'NONE',
+      'CATEGORY_UNSELECTED',
+      'TOO_SHORT',
+      'GIBBERISH',
+      'PROFANITY',
+      'OFF_TOPIC',
+      'DUPLICATE',
+      'RATE_LIMITED'
+    )),
+  moderation_score NUMERIC(4, 3) NOT NULL DEFAULT 0.000,
+  moderation_source TEXT NOT NULL DEFAULT 'HEURISTIC'
+    CHECK (moderation_source IN ('HEURISTIC')),
+  issue_resolution_status TEXT NOT NULL DEFAULT 'OPEN'
+    CHECK (issue_resolution_status IN (
+      'OPEN',
+      'ACKNOWLEDGED',
+      'IN_PROGRESS',
+      'RESOLVED',
+      'WONT_FIX'
+    )),
+  reward_grant_status TEXT NOT NULL DEFAULT 'NONE'
+    CHECK (reward_grant_status IN ('NONE', 'GRANTED', 'DAILY_CAP_REACHED')),
+  xp_awarded INTEGER NOT NULL DEFAULT 0,
+  coins_awarded INTEGER NOT NULL DEFAULT 0,
+  applied_tier TEXT NOT NULL DEFAULT 'NONE'
+    CHECK (applied_tier IN (
+      'NONE',
+      'SCOUT',
+      'BUG_HUNTER',
+      'CODE_GUARDIAN',
+      'COMMUNITY_LEGEND'
+    )),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_submissions_user_created
+  ON feedback_submissions(user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_submissions_user_hash
+  ON feedback_submissions(user_id, content_hash);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_submissions_triage
+  ON feedback_submissions(moderation_status, issue_resolution_status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS feedback_moderation_logs (
+  id TEXT PRIMARY KEY,
+  submission_id TEXT NOT NULL REFERENCES feedback_submissions(id) ON DELETE CASCADE,
+  rule_name TEXT NOT NULL,
+  decision TEXT NOT NULL
+    CHECK (decision IN ('PASSED', 'FLAGGED', 'REJECTED')),
+  rejection_reason TEXT NOT NULL DEFAULT 'NONE'
+    CHECK (rejection_reason IN (
+      'NONE',
+      'CATEGORY_UNSELECTED',
+      'TOO_SHORT',
+      'GIBBERISH',
+      'PROFANITY',
+      'OFF_TOPIC',
+      'DUPLICATE',
+      'RATE_LIMITED'
+    )),
+  confidence_score NUMERIC(4, 3) NOT NULL DEFAULT 1.000,
+  details JSONB NOT NULL DEFAULT '{}'::jsonb,
+  evaluated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_moderation_logs_submission
+  ON feedback_moderation_logs(submission_id);
+
+CREATE TABLE IF NOT EXISTS contributor_progress (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  approved_count INTEGER NOT NULL DEFAULT 0,
+  rejected_count INTEGER NOT NULL DEFAULT 0,
+  total_feedback_xp INTEGER NOT NULL DEFAULT 0,
+  total_feedback_coins INTEGER NOT NULL DEFAULT 0,
+  contributor_tier TEXT NOT NULL DEFAULT 'NONE'
+    CHECK (contributor_tier IN (
+      'NONE',
+      'SCOUT',
+      'BUG_HUNTER',
+      'CODE_GUARDIAN',
+      'COMMUNITY_LEGEND'
+    )),
+  daily_rewarded_count INTEGER NOT NULL DEFAULT 0,
+  daily_window_date TEXT NOT NULL DEFAULT 'UNSET',
+  last_submission_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

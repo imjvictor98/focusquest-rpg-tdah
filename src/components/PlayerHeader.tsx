@@ -16,6 +16,7 @@ import {
   CloudOff,
   Loader2,
   LogOut,
+  MessageSquareHeart,
 } from 'lucide-react';
 import { AuthUser, PlayerState, SyncStatus } from '../types';
 
@@ -31,6 +32,8 @@ interface PlayerHeaderProps {
   onImportJson: (file: File) => void;
   onResetSeed: () => void;
   onStartOnboarding: () => void;
+  onOpenFeedbackModal: () => void;
+  contributorApprovedCount?: number;
 }
 
 export const PlayerHeader: React.FC<PlayerHeaderProps> = ({
@@ -45,6 +48,8 @@ export const PlayerHeader: React.FC<PlayerHeaderProps> = ({
   onImportJson,
   onResetSeed,
   onStartOnboarding,
+  onOpenFeedbackModal,
+  contributorApprovedCount = 0,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const xpPercentage = Math.min(
@@ -245,6 +250,20 @@ export const PlayerHeader: React.FC<PlayerHeaderProps> = ({
             >
               <HelpCircle className="w-4 h-4 text-violet-400" />
               <span className="hidden sm:inline">Tutorial</span>
+            </button>
+
+            <button
+              onClick={onOpenFeedbackModal}
+              className="px-3 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95"
+              title="Reportar issues, sugerir melhorias e ganhar XP apoiando o dev"
+              aria-label="Feedback e Issues"
+            >
+              <MessageSquareHeart className="w-4 h-4 text-emerald-400" />
+              <span className="hidden sm:inline">
+                {contributorApprovedCount > 0
+                  ? `Apoiar Dev (${contributorApprovedCount})`
+                  : 'Apoiar Dev'}
+              </span>
             </button>
 
             <button

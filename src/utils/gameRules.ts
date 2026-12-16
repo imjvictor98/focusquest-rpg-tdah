@@ -114,6 +114,46 @@ export function applyPlayerRewards(
   };
 }
 
+/**
+ * Applies direct XP & Coins (e.g. contributor feedback rewards) without modifying combo counters.
+ */
+export function applyDirectPlayerReward(
+  player: PlayerState,
+  earnedXp: number,
+  earnedCoins: number
+): {
+  updatedPlayer: PlayerState;
+  leveledUp: boolean;
+  newLevel: number;
+} {
+  let level = Math.max(1, player.level);
+  let currentXp = Math.max(0, player.currentXp) + Math.max(0, earnedXp);
+  let xpToNextLevel =
+    player.xpToNextLevel > 0 ? player.xpToNextLevel : calculateXpToNextLevel(level);
+  let leveledUp = false;
+
+  while (currentXp >= xpToNextLevel) {
+    currentXp -= xpToNextLevel;
+    level += 1;
+    xpToNextLevel = calculateXpToNextLevel(level);
+    leveledUp = true;
+  }
+
+  const updatedPlayer: PlayerState = {
+    ...player,
+    level,
+    currentXp,
+    xpToNextLevel,
+    coins: Math.max(0, player.coins) + Math.max(0, earnedCoins),
+  };
+
+  return {
+    updatedPlayer,
+    leveledUp,
+    newLevel: level,
+  };
+}
+
 export const ONBOARDING_QUEST_ID = 'quest-onboarding-welcome';
 
 export function createOnboardingBossQuest(): Quest {

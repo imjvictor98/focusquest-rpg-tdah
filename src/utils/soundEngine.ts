@@ -164,6 +164,36 @@ class SoundEngine {
     const now = ctx.currentTime;
     this.playTone(220, 'sine', now, 0.25, 0.09, 440);
   }
+
+  /**
+   * Warm uplifting chime when community feedback is approved
+   */
+  public playFeedbackApproved(enabled = true) {
+    if (!enabled) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.065;
+      const duration = idx === notes.length - 1 ? 0.48 : 0.16;
+      this.playTone(freq, 'triangle', start, duration, 0.14);
+    });
+  }
+
+  /**
+   * Gentle non-punitive double-tap when a feedback draft needs adjustment
+   */
+  public playFeedbackNeedsAdjustment(enabled = true) {
+    if (!enabled) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    this.playTone(349.23, 'sine', now, 0.1, 0.08);
+    this.playTone(311.13, 'sine', now + 0.11, 0.14, 0.08);
+  }
 }
 
 export const soundEngine = new SoundEngine();
